@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>จับฉลากรับใหม่</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg-a:#fdf1f5;
+    --bg-b:#eef5fb;
+    --bg-c:#fff8ea;
+    --card:#ffffff;
+    --ink:#4a4458;
+    --ink-soft:#8b83a3;
+    --lilac:#c9b6e4;
+    --mint:#a8ddd0;
+    --peach:#ffcdb2;
+    --coral:#ff8fa3;
+    --gold:#f0b429;
+    --paper:#fffdf8;
+    --paper-edge:#f0e4c8;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse 900px 500px at 10% 0%, var(--bg-a) 0%, transparent 60%),
+      radial-gradient(ellipse 900px 500px at 90% 10%, var(--bg-b) 0%, transparent 60%),
+      var(--bg-c);
+    font-family:'Sarabun',sans-serif;
+    color:var(--ink);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:32px 16px 60px;
+    overflow-x:hidden;
+  }
+  h1{
+    font-family:'Kanit',sans-serif;
+    font-weight:700;
+    font-size:clamp(26px,5vw,38px);
+    margin:0 0 4px;
+    text-align:center;
+    color:#6b5b8f;
+  }
+  .subtitle{
+    font-size:14px;
+    color:var(--ink-soft);
+    margin-bottom:26px;
+    text-align:center;
+  }
+  .layout{
+    width:100%;
+    max-width:1020px;
+    display:grid;
+    grid-template-columns:1fr;
+    gap:24px;
+  }
+  @media(min-width:880px){
+    .layout{ grid-template-columns: 320px 1fr; align-items:start; }
+  }
+  .panel{
+    background:var(--card);
+    border:1px solid #efe7f5;
+    border-radius:18px;
+    padding:20px;
+    box-shadow:0 8px 24px rgba(150,120,180,0.08);
+  }
+  .panel h2{
+    font-family:'Kanit',sans-serif;
+    font-size:15px;
+    margin:0 0 10px;
+    font-weight:600;
+    color:#8b6bb8;
+  }
+  .input-wrap{
+    position:relative;
+    border-radius:12px;
+    border:1px solid #ece3f5;
+    background:#faf7fd;
+    overflow:hidden;
+  }
+  .line-numbers{
+    position:absolute;
+    top:0; left:0;
+    width:34px;
+    height:100%;
+    padding:12px 4px 12px 0;
+    text-align:right;
+    font-family:'Sarabun',sans-serif;
+    font-size:14px;
+    line-height:1.7;
+    color:#c2b8d6;
+    background:#f2ebfa;
+    border-right:1px solid #ece3f5;
+    overflow:hidden;
+    pointer-events:none;
+    user-select:none;
+    white-space:pre;
+  }
+  textarea{
+    width:100%;
+    min-height:150px;
+    resize:vertical;
+    border:none;
+    background:transparent;
+    color:var(--ink);
+    font-family:'Sarabun',sans-serif;
+    font-size:14px;
+    padding:12px 12px 12px 44px;
+    line-height:1.7;
+    white-space:pre;
+    overflow-x:auto;
+    display:block;
+  }
+  textarea:focus{ outline:2px solid var(--lilac); outline-offset:-2px; }
+  textarea::placeholder{ color:#c2b8d6; }
+  .hint{ font-size:12px; color:var(--ink-soft); margin-top:8px; line-height:1.6; }
+  .row{ display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; align-items:center;}
+  button{
+    font-family:'Kanit',sans-serif;
+    font-weight:600;
+    font-size:14px;
+    border:none;
+    border-radius:12px;
+    padding:11px 18px;
+    cursor:pointer;
+    transition:transform .15s ease, box-shadow .15s ease, opacity .15s ease;
+  }
+  button:active{ transform:scale(0.96); }
+  button:disabled{ opacity:0.45; cursor:not-allowed; }
+  .btn-primary{
+    background:linear-gradient(180deg,#ffd9a0,var(--gold));
+    color:#5a3d05;
+    box-shadow:0 4px 14px rgba(240,180,41,0.35);
+  }
+  .btn-primary:hover:not(:disabled){ box-shadow:0 6px 18px rgba(240,180,41,0.5); }
+  .btn-ghost{
+    background:#f4eefb;
+    color:#7a6a99;
+    border:1px solid #ece0f7;
+  }
+  .btn-ghost:hover{ background:#ece0f7; }
+  .btn-big{
+    width:100%;
+    padding:16px;
+    font-size:16px;
+  }
+
+  .stage{ display:flex; flex-direction:column; align-items:center; gap:16px; }
+  .status{
+    font-family:'Kanit',sans-serif;
+    font-size:14px;
+    color:#7a6a99;
+    text-align:center;
+    min-height:20px;
+  }
+  .cooldown{
+    font-family:'Kanit',sans-serif;
+    font-size:13px;
+    color:var(--coral);
+    text-align:center;
+  }
+
+  .box-wrap{
+    position:relative;
+    width:220px;
+    height:190px;
+    cursor:pointer;
+    user-select:none;
+  }
+  .box-wrap.disabled{ cursor:not-allowed; opacity:0.85; }
+  svg.box-svg{ width:100%; height:100%; display:block; overflow:visible; }
+  .box-lid{
+    transform-origin: 34px 98px;
+    transition: transform .4s cubic-bezier(.34,1.56,.64,1);
+  }
+  .box-wrap.open .box-lid{ transform: rotate(-42deg); }
+  .box-wrap:not(.disabled):hover .box-lid{ transform: rotate(-8deg); }
+
+  .results{ width:100%; max-width:680px; }
+  .results-header{
+    display:flex; justify-content:space-between; align-items:baseline;
+    font-family:'Kanit',sans-serif;
+    color:#8b6bb8;
+    margin-bottom:10px;
+    font-size:15px;
+  }
+  .slips-board{
+    display:flex; flex-wrap:wrap; gap:14px; justify-content:center; min-height:60px;
+  }
+  .slip{
+    position:relative;
+    background:var(--paper);
+    color:var(--ink);
+    padding:16px 14px 12px;
+    border-radius:10px;
+    min-width:120px;
+    text-align:center;
+    box-shadow:0 6px 16px rgba(150,120,180,0.18), 0 1px 0 var(--paper-edge);
+    animation: slipIn .5s cubic-bezier(.2,.8,.3,1.2) both;
+    font-family:'Sarabun',sans-serif;
+    border:1px solid var(--paper-edge);
+  }
+  .slip .queue{
+    font-family:'Kanit',sans-serif;
+    font-weight:700;
+    font-size:12px;
+    color:#fff;
+    background:var(--lilac);
+    display:inline-block;
+    padding:3px 10px;
+    border-radius:20px;
+    margin-bottom:8px;
+  }
+  .slip.q-first .queue{ background:var(--coral); }
+  .slip.q-lucky .queue{ background:var(--mint); }
+  .slip .name{
+    font-family:'Kanit',sans-serif;
+    font-weight:600;
+    font-size:16px;
+    word-break:break-word;
+  }
+  .slip .msg{
+    margin-top:8px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--coral);
+  }
+  .slip.q-lucky .msg{ color:#3fae94; }
+  @keyframes slipIn{
+    0%{ opacity:0; transform:translateY(-14px) scale(0.75);}
+    100%{ opacity:1; transform:translateY(0) scale(1);}
+  }
+  .empty-note{ color:var(--ink-soft); font-size:13px; text-align:center; padding:12px 0; }
+
+  .confetti{
+    position:fixed; width:8px; height:14px; top:-20px; z-index:60; pointer-events:none; border-radius:2px;
+  }
+  @keyframes confettiFall{
+    to{ transform:translateY(110vh) rotate(540deg); opacity:0.9; }
+  }
+
+  .history-panel{ margin-top:8px; }
+  .history-entry{
+    background:#faf7fd;
+    border:1px solid #ece3f5;
+    border-radius:12px;
+    padding:10px 14px;
+    margin-bottom:10px;
+  }
+  .history-entry .time{
+    font-family:'Kanit',sans-serif;
+    font-size:12px;
+    color:#8b6bb8;
+    margin-bottom:6px;
+  }
+  .history-entry .names{
+    font-size:13px;
+    color:var(--ink);
+    line-height:1.7;
+  }
+  .history-entry .names span{
+    display:inline-block;
+    background:#fff;
+    border:1px solid #ece3f5;
+    border-radius:8px;
+    padding:2px 8px;
+    margin:2px 4px 2px 0;
+  }
+
+  .footer-actions{ margin-top:2px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;}
+  @media (prefers-reduced-motion: reduce){
+    .box-lid, .slip, .confetti{ animation:none !important; transition:none !important; }
+  }
+</style>
+</head>
+<body>
+
+  <h1>จับฉลากรับใหม่</h1>
+  <div class="subtitle">ใส่รายชื่อ แล้วจับฉลากทีเดียวได้เลขคิวครบทุกคน</div>
+
+  <div class="layout">
+    <div class="panel" id="setupPanel">
+      <h2>รายชื่อผู้เข้าร่วม</h2>
+      <div class="input-wrap">
+        <div class="line-numbers" id="lineNumbers">1</div>
+        <textarea id="namesInput" placeholder="พิมพ์ชื่อ แล้วคั่นด้วยจุลภาค ( , ) ระบบจะขึ้นบรรทัดใหม่ให้อัตโนมัติ&#10;เช่น น้องมิว, น้องบีม, น้องกล้า"></textarea>
+      </div>
+      <div class="hint">ตัวเลขด้านซ้ายคือลำดับคน — <strong>1 บรรทัด = 1 คนเท่านั้น</strong> พิมพ์ชื่อคั่นด้วย , หรือ ; ก็ได้ ระบบจะขึ้นบรรทัดใหม่ให้เอง</div>
+      <div class="row">
+        <button class="btn-primary" id="fillBoxBtn">ใส่ชื่อลงกล่อง</button>
+        <button class="btn-ghost" id="sampleBtn">ลองชื่อตัวอย่าง</button>
+      </div>
+
+      <div class="history-panel">
+        <h2 style="margin-top:22px;">ประวัติการจับฉลาก (24 ชม.ล่าสุด)</h2>
+        <div id="historyList"></div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="status" id="statusText">ยังไม่มีชื่อในกล่อง — เริ่มจากใส่รายชื่อทางซ้าย</div>
+
+      <div class="box-wrap disabled" id="boxWrap" title="คลิกเพื่อจับฉลากทั้งหมด">
+        <svg class="box-svg" viewBox="0 0 220 190">
+          <ellipse cx="110" cy="168" rx="86" ry="12" fill="#000" opacity="0.08"/>
+          <rect x="24" y="92" width="172" height="76" rx="10" fill="var(--peach)"/>
+          <rect x="24" y="124" width="172" height="8" fill="var(--gold)" opacity="0.7"/>
+          <rect x="102" y="92" width="16" height="76" fill="var(--gold)" opacity="0.6"/>
+          <g class="box-lid">
+            <rect x="18" y="74" width="184" height="26" rx="8" fill="var(--lilac)"/>
+            <rect x="100" y="74" width="20" height="26" fill="var(--gold)"/>
+            <circle cx="110" cy="87" r="6" fill="#fff" stroke="var(--gold)" stroke-width="2"/>
+          </g>
+        </svg>
+      </div>
+
+      <button class="btn-primary btn-big" id="drawBtn" disabled style="max-width:280px;">
+        🎋 จับฉลากทั้งหมด
+      </button>
+      <div class="cooldown" id="cooldownText"></div>
+
+      <div class="results">
+        <div class="results-header">
+          <span>ผลการจับฉลากรอบนี้</span>
+          <span id="remainingText">รอใส่รายชื่อ</span>
+        </div>
+        <div class="slips-board" id="slipsBoard">
+          <div class="empty-note" id="emptyNote">ยังไม่มีผลการจับฉลาก</div>
+        </div>
+      </div>
+
+      <div class="footer-actions">
+        <button class="btn-ghost" id="resetBtn">ล้างรายชื่อ (ไม่รีเซ็ตเวลารอ)</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const namesInput = document.getElementById('namesInput');
+  const fillBoxBtn = document.getElementById('fillBoxBtn');
+  const sampleBtn = document.getElementById('sampleBtn');
+  const boxWrap = document.getElementById('boxWrap');
+  const drawBtn = document.getElementById('drawBtn');
+  const statusText = document.getElementById('statusText');
+  const remainingText = document.getElementById('remainingText');
+  const slipsBoard = document.getElementById('slipsBoard');
+  const emptyNote = document.getElementById('emptyNote');
+  const resetBtn = document.getElementById('resetBtn');
+  const cooldownText = document.getElementById('cooldownText');
+  const historyList = document.getElementById('historyList');
+
+  const COOLDOWN_MS = 60 * 60 * 1000; // 1 hour
+  const HISTORY_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+  // ---- Supabase config: ใส่ URL และ anon key ของโปรเจกต์คุณตรงนี้ ----
+  const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+  const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  let boxNames = [];
+  let cooldownTimer = null;
+
+  // ---- Supabase helpers (shared across every device/browser) ----
+  async function fetchLastDrawTs(){
+    try{
+      const { data, error } = await supabaseClient
+        .from('app_settings')
+        .select('value')
+        .eq('key', 'last_draw_ts')
+        .maybeSingle();
+      if(error || !data) return 0;
+      return parseInt(data.value, 10) || 0;
+    }catch(e){ return 0; }
+  }
+  async function setLastDrawTs(ts){
+    try{
+      await supabaseClient
+        .from('app_settings')
+        .upsert({ key: 'last_draw_ts', value: String(ts) });
+    }catch(e){ /* ignore */ }
+  }
+
+  // ---- line-number gutter, synced with the textarea ----
+  const lineNumbers = document.getElementById('lineNumbers');
+  function updateLineNumbers(){
+    const lineCount = namesInput.value.length === 0 ? 1 : namesInput.value.split('\n').length;
+    let nums = '';
+    for(let i=1; i<=lineCount; i++){ nums += i + (i<lineCount ? '\n' : ''); }
+    lineNumbers.textContent = nums;
+  }
+  namesInput.addEventListener('scroll', () => {
+    lineNumbers.scrollTop = namesInput.scrollTop;
+  });
+
+  // ---- auto newline on comma / semicolon ----
+  namesInput.addEventListener('input', () => {
+    const converted = namesInput.value.replace(/[,;、，；]+/g, '\n');
+    if(converted !== namesInput.value){
+      namesInput.value = converted;
+    }
+    updateLineNumbers();
+  });
+
+  sampleBtn.addEventListener('click', () => {
+    namesInput.value = ['น้องมิว','น้องบีม','น้องกล้า','น้องปูน','น้องฟ้า','น้องดิน'].join('\n');
+    updateLineNumbers();
+  });
+
+  function updateStatus(cooldownRemainingMs){
+    const hasNames = boxNames.length > 0;
+    if(!hasNames){
+      statusText.textContent = 'ยังไม่มีชื่อในกล่อง — เริ่มจากใส่รายชื่อทางซ้าย';
+      remainingText.textContent = 'รอใส่รายชื่อ';
+    } else {
+      remainingText.textContent = `พร้อมจับฉลาก ${boxNames.length} ชื่อ`;
+      statusText.textContent = 'กดที่กล่องหรือปุ่มด้านล่างเพื่อจับฉลากทุกคนพร้อมกัน';
+    }
+
+    const onCooldown = cooldownRemainingMs > 0;
+    const canDraw = hasNames && !onCooldown;
+    drawBtn.disabled = !canDraw;
+    boxWrap.classList.toggle('disabled', !canDraw);
+
+    if(onCooldown){
+      statusText.textContent = 'จับไปแล้ว ต้องรอครบ 1 ชั่วโมงก่อนจับรอบถัดไป';
+    }
+  }
+
+  function formatCountdown(ms){
+    const totalSec = Math.max(0, Math.ceil(ms/1000));
+    const h = Math.floor(totalSec/3600);
+    const m = Math.floor((totalSec%3600)/60);
+    const s = totalSec%60;
+    const pad = n => String(n).padStart(2,'0');
+    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+
+  function startCooldownWatch(lastDrawTs){
+    if(cooldownTimer) clearInterval(cooldownTimer);
+    function tick(){
+      const remaining = (lastDrawTs + COOLDOWN_MS) - Date.now();
+      if(remaining <= 0){
+        cooldownText.textContent = '';
+        updateStatus(0);
+        clearInterval(cooldownTimer);
+      } else {
+        cooldownText.textContent = `จับรอบถัดไปได้ในอีก ${formatCountdown(remaining)}`;
+        updateStatus(remaining);
+      }
+    }
+    tick();
+    cooldownTimer = setInterval(tick, 1000);
+  }
+
+  function fillBox(){
+    const lines = namesInput.value.split('\n').map(s => s.trim()).filter(Boolean);
+    if(lines.length === 0){
+      statusText.textContent = 'พิมพ์รายชื่ออย่างน้อย 1 ชื่อก่อนนะครับ';
+      return;
+    }
+    boxNames = lines;
+    slipsBoard.innerHTML = '';
+    slipsBoard.appendChild(emptyNote);
+    emptyNote.style.display = 'block';
+    checkCooldownAndRefresh();
+  }
+  fillBoxBtn.addEventListener('click', fillBox);
+
+  function spawnConfetti(x, y, count){
+    const colors = ['#ff8fa3','#f0b429','#a8ddd0','#c9b6e4'];
+    for(let i=0;i<count;i++){
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = (x + (Math.random()*160-80)) + 'px';
+      c.style.top = y + 'px';
+      c.style.background = colors[i % colors.length];
+      c.style.animation = `confettiFall ${0.9 + Math.random()*0.7}s ease-in forwards`;
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 1800);
+    }
+  }
+
+  function shuffle(arr){
+    const a = arr.slice();
+    for(let i=a.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i],a[j]] = [a[j],a[i]];
+    }
+    return a;
+  }
+
+  function renderResults(assignments){
+    slipsBoard.innerHTML = '';
+    emptyNote.style.display = 'none';
+    const sorted = assignments.slice().sort((a,b) => a.queue - b.queue);
+    sorted.forEach((item, i) => {
+      const slip = document.createElement('div');
+      slip.className = 'slip';
+      let msg = '';
+      if(item.queue === 1){ slip.classList.add('q-first'); msg = 'คิวแรก สู้ๆ นะ!'; }
+      if(item.queue === 5){ slip.classList.add('q-lucky'); msg = 'ยินดีด้วย! คิวมงคลเลข 5 🎉'; }
+      slip.style.animationDelay = (i*0.06) + 's';
+      slip.innerHTML = `
+        <div class="queue">คิวที่ ${item.queue}</div>
+        <div class="name">${item.name}</div>
+        ${msg ? `<div class="msg">${msg}</div>` : ''}
+      `;
+      slipsBoard.appendChild(slip);
+    });
+  }
+
+  async function loadHistory(){
+    let list = [];
+    try{
+      const cutoffIso = new Date(Date.now() - HISTORY_MS).toISOString();
+      const { data, error } = await supabaseClient
+        .from('draw_history')
+        .select('created_at, results')
+        .gte('created_at', cutoffIso)
+        .order('created_at', { ascending: true });
+      if(!error && data){
+        list = data.map(row => ({ ts: new Date(row.created_at).getTime(), results: row.results }));
+      }
+    }catch(e){ list = []; }
+    renderHistory(list);
+    return list;
+  }
+
+  function renderHistory(list){
+    historyList.innerHTML = '';
+    if(list.length === 0){
+      const note = document.createElement('div');
+      note.className = 'empty-note';
+      note.textContent = 'ยังไม่มีประวัติในช่วง 24 ชั่วโมงที่ผ่านมา';
+      historyList.appendChild(note);
+      return;
+    }
+    list.slice().reverse().forEach(entry => {
+      const div = document.createElement('div');
+      div.className = 'history-entry';
+      const d = new Date(entry.ts);
+      const timeStr = d.toLocaleString('th-TH', { dateStyle:'medium', timeStyle:'short' });
+      const namesHtml = entry.results
+        .slice().sort((a,b)=>a.queue-b.queue)
+        .map(r => `<span>${r.queue}. ${r.name}</span>`).join('');
+      div.innerHTML = `<div class="time">${timeStr}</div><div class="names">${namesHtml}</div>`;
+      historyList.appendChild(div);
+    });
+  }
+
+  async function saveHistoryEntry(results){
+    try{
+      await supabaseClient.from('draw_history').insert({ results });
+    }catch(e){ /* ignore */ }
+    await loadHistory();
+  }
+
+  async function checkCooldownAndRefresh(){
+    const lastDrawTs = await fetchLastDrawTs();
+    const remaining = (lastDrawTs + COOLDOWN_MS) - Date.now();
+    if(remaining > 0){
+      startCooldownWatch(lastDrawTs);
+    } else {
+      cooldownText.textContent = '';
+      updateStatus(0);
+    }
+  }
+
+  async function handleDrawAll(){
+    if(drawBtn.disabled) return;
+    const lastDrawTs = await fetchLastDrawTs();
+    const remaining = (lastDrawTs + COOLDOWN_MS) - Date.now();
+    if(remaining > 0){
+      startCooldownWatch(lastDrawTs);
+      return;
+    }
+
+    const shuffled = shuffle(boxNames);
+    const assignments = shuffled.map((name, i) => ({ name, queue: i+1 }));
+
+    boxWrap.classList.add('open');
+    const rect = boxWrap.getBoundingClientRect();
+    spawnConfetti(rect.left + rect.width/2, rect.top, Math.min(40, 10 + assignments.length*2));
+
+    setTimeout(() => {
+      boxWrap.classList.remove('open');
+      renderResults(assignments);
+    }, 500);
+
+    const now = Date.now();
+    await setLastDrawTs(now);
+    await saveHistoryEntry(assignments);
+    startCooldownWatch(now);
+  }
+
+  drawBtn.addEventListener('click', handleDrawAll);
+  boxWrap.addEventListener('click', () => { if(!drawBtn.disabled) handleDrawAll(); });
+
+  resetBtn.addEventListener('click', () => {
+    boxNames = [];
+    namesInput.value = '';
+    slipsBoard.innerHTML = '';
+    slipsBoard.appendChild(emptyNote);
+    emptyNote.style.display = 'block';
+    updateLineNumbers();
+    checkCooldownAndRefresh();
+  });
+
+  (async function init(){
+    updateLineNumbers();
+    await loadHistory();
+    await checkCooldownAndRefresh();
+  })();
+</script>
+</body>
+</html>
